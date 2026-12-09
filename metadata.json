@@ -1,0 +1,6 @@
+{
+  "name": "FraudShield",
+  "description": "Digital threat intelligence platform for analysing suspicious links, messages, and payment requests with AWS-ready architecture and local SQLite persistence.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

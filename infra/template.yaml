@@ -1,0 +1,104 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: FraudShield Serverless Threat Intelligence Backend (API Gateway + Lambda + DynamoDB + S3)
+
+Globals:
+  Function:
+    Runtime: python3.11
+    Timeout: 10
+    MemorySize: 256
+    Environment:
+      Variables:
+        FRAUDSHIELD_STORAGE: aws_dynamodb
+        DYNAMODB_TABLE: !Ref FraudShieldTable
+        S3_ARCHIVE_BUCKET: !Ref FraudShieldArchiveBucket
+        CORS_ALLOW_ORIGIN: "*"
+
+Resources:
+  FraudShieldHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - GET
+          - POST
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+
+  FraudShieldFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../
+      Handler: backend.lambda_handler.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref FraudShieldTable
+        - S3WritePolicy:
+            BucketName: !Ref FraudShieldArchiveBucket
+      Events:
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FraudShieldHttpApi
+            Path: /health
+            Method: GET
+        Scan:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FraudShieldHttpApi
+            Path: /scan
+            Method: POST
+        Report:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FraudShieldHttpApi
+            Path: /report
+            Method: POST
+        Reports:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FraudShieldHttpApi
+            Path: /reports
+            Method: GET
+        History:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FraudShieldHttpApi
+            Path: /history
+            Method: GET
+
+  FraudShieldTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          AttributeType: HASH
+        - AttributeName: sk
+          AttributeType: RANGE
+
+  FraudShieldArchiveBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+Outputs:
+  ApiEndpoint:
+    Description: API Gateway endpoint URL for VITE_API_BASE_URL
+    Value: !Sub "https://${FraudShieldHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  DynamoDBTableName:
+    Value: !Ref FraudShieldTable
+  ArchiveBucketName:
+    Value: !Ref FraudShieldArchiveBucket
